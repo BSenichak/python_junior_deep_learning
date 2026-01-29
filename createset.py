@@ -24,25 +24,28 @@ class CreateTrainData:
 
     def create_training_data(self):
         training_data = []
-        for number_directory in os.listdir(self.train_directory):
-            path_to_image = os.path.join(
-                self.train_directory, number_directory)
-            class_index = self.class_names.index(number_directory)
-
-            for number_image in tqdm(os.listdir(path_to_image)):
-                image_path = os.path.join(path_to_image, number_image)
-                image = cv2.imread(image_path)
-                image_array = cv2.resize(image, (self.image_size, self.image_size)) # type: ignore
-                training_data.append([image_array, class_index])
+    
+        for class_name in os.listdir(self.train_directory):
+            path = os.path.join(self.train_directory, class_name)
+            class_index = self.class_names.index(class_name)
+    
+            for img_name in tqdm(os.listdir(path)):
+                img_path = os.path.join(path, img_name)
+    
+                image = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
+                if image is None:
+                    continue
+                
+                image = cv2.resize(image, (self.image_size, self.image_size))
+                training_data.append([image, class_index])
+    
         random.shuffle(training_data)
-        X = []
-        y = []
-        for image_array, class_index in training_data:
-            X.append(image_array)
-            y.append(class_index)
-
-        with open("X.pickle", "wb") as file:
-            pickle.dump(X, file)
-
-        with open("y.pickle", "wb") as file:
-            pickle.dump(y, file)
+    
+        X = [img for img, _ in training_data]
+        y = [label for _, label in training_data]
+    
+        with open("X.pickle", "wb") as f:
+            pickle.dump(X, f)
+    
+        with open("y.pickle", "wb") as f:
+            pickle.dump(y, f)
