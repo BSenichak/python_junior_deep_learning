@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Поле для малювання</title>
+    <style>
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            height: 100vh;
+            margin: 0;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(28, 20px);
+            grid-template-rows: repeat(28, 20px);
+            gap: 1px;
+        }
+        .pixel {
+            width: 20px;
+            height: 20px;
+            background-color: white;
+            border: 1px solid #ddd;
+        }
+
+        .prediction
+        {
+            font-size: 200%;
+        }
+    </style>
+</head>
+<body>
+
+<div class="grid" id="drawingGrid"></div>
+<p class="prediction">...</p>
+<script>
+    
+    const gridSize = 28;
+
+    // 28x28 сітка для надсилання
+    const pixelGrid28x28 = Array.from({ length: gridSize }, () => Array(gridSize).fill(0));
+
+    let isDrawing = false;
+    let isErasing = false;
+
+    // Створення 28x28 сітки для малювання
+    const gridContainer = document.getElementById("drawingGrid");
+
+    for (let i = 0; i < gridSize; i++) {
+        for (let j = 0; j < gridSize; j++) {
+            const pixel = document.createElement("div");
+            pixel.classList.add("pixel");
+            pixel.dataset.row = i;
+            pixel.dataset.col = j;
+
+            pixel.addEventListener("mousedown", (event) => {
+                event.preventDefault();
+                isDrawing = (event.button === 0);
+                isErasing = (event.button === 2);
+
+                if (isDrawing) {
+                    paintBrush(i, j);
+                } else if (isErasing) {
+                    eraseBrush(i, j);
+                }
+            });
+
+            pixel.addEventListener("mouseenter", () => {
+                if (isDrawing) {
+                    paintBrush(i, j);
+                } else if (isErasing) {
+                    eraseBrush(i, j);
+                }
+            });
+
+            pixel.addEventListener("mouseup", (event) => {
+                if (event.button === 0) {
+                    isDrawing = false;
+                    onMouseUp(pixelGrid28x28);
+                } else if (event.button === 2) {
+                    isErasing = false;
+                    onMouseUp(pixelGrid28x28);
+                }
+            });
+
+            gridContainer.appendChild(pixel);
+        }
+    }
+
+    document.addEventListener("contextmenu", (event) => event.preventDefault());
+
+    function paintBrush(row, col) {
+        for (let i = row; i <= row + 1; i++) {
+            for (let j = col; j <= col + 1; j++) {
+                if (i < gridSize && j < gridSize) {
+                    const pixel = document.querySelector(`[data-row="${i}"][data-col="${j}"]`);
+                    pixel.style.backgroundColor = "black";
+                    pixelGrid28x28[i][j] = 1;
+                }
+            }
+        }
+    }
+
+    function eraseBrush(row, col) {
+        for (let i = row; i <= row + 1; i++) {
+            for (let j = col; j <= col + 1; j++) {
+                if (i < gridSize && j < gridSize) {
+                    const pixel = document.querySelector(`[data-row="${i}"][data-col="${j}"]`);
+                    pixel.style.backgroundColor = "white";
+                    pixelGrid28x28[i][j] = 0;
+                }
+            }
+        }
+    }
+
+    function onMouseUp(grid) {
+        console.log("Поточний стан 28x28 сітки:", grid);
+        sendMatrix(grid);
+    }
+
+    async function sendMatrix(matrix) {
+        try {
+            const response = await fetch("http://localhost:8000/process_matrix", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ matrix: matrix })
+            });
+
+            if (!response.ok) {
+                throw new Error("Помилка запиту: " + response.status);
+            }
+
+            const data = await response.json();
+            console.log("Результат:", data.result);
+            document.querySelector(".prediction").innerHTML = "Я думаю, це число " + data.result
+        } catch (error) {
+            console.error("Сталася помилка:", error);
+        }
+    }
+</script>
+
+</body>
+</html>
